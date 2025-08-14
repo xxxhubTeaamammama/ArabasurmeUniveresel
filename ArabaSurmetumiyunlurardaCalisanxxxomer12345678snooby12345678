@@ -1,0 +1,116 @@
+-- Ultra VehicleFly + Araç Kontrol (Butonlu - Mobil/PC)
+-- Executor ile direkt çalıştır
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RS = game:GetService("RunService")
+local LP = Players.LocalPlayer
+
+local Seat
+local Flying = false
+local Speed = 50
+local control = {f=false, b=false, l=false, r=false, up=false, down=false}
+
+-- Araç seat bul
+local function getSeat()
+	local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
+	if hum and hum.SeatPart and hum.SeatPart:IsA("VehicleSeat") then
+		return hum.SeatPart
+	end
+end
+
+-- GUI oluştur
+local gui = Instance.new("ScreenGui")
+gui.Name = "VehicleFlyGUI"
+gui.ResetOnSpawn = false
+gui.Parent = LP:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 250, 0, 200)
+frame.Position = UDim2.new(0, 50, 0, 200)
+frame.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+frame.Parent = gui
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
+
+-- Sürükleme sistemi
+local dragging, dragStart, startPos
+frame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = frame.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then dragging = false end
+		end)
+	end
+end)
+UIS.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		local delta = input.Position - dragStart
+		frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+	end
+end)
+
+-- Buton yapıcı
+local function newBtn(txt, funcDown, funcUp)
+	local btn = Instance.new("TextButton")
+	btn.Text = txt
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 14
+	btn.Size = UDim2.new(0, 75, 0, 40)
+	btn.BackgroundColor3 = Color3.fromRGB(255, 217, 64)
+	btn.TextColor3 = Color3.new(0, 0, 0)
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
+	btn.Parent = frame
+
+	btn.MouseButton1Down:Connect(function() if funcDown then funcDown() end end)
+	btn.MouseButton1Up:Connect(function() if funcUp then funcUp() end end)
+	return btn
+end
+
+-- Butonlar
+local btnForward = newBtn("İleri", function() control.f=true end, function() control.f=false end)
+btnForward.Position = UDim2.new(0.35, 0, 0, 5)
+
+local btnBack = newBtn("Geri", function() control.b=true end, function() control.b=false end)
+btnBack.Position = UDim2.new(0.35, 0, 0, 50)
+
+local btnLeft = newBtn("Sol", function() control.l=true end, function() control.l=false end)
+btnLeft.Position = UDim2.new(0.05, 0, 0, 50)
+
+local btnRight = newBtn("Sağ", function() control.r=true end, function() control.r=false end)
+btnRight.Position = UDim2.new(0.65, 0, 0, 50)
+
+local btnUp = newBtn("Yukarı", function() control.up=true end, function() control.up=false end)
+btnUp.Position = UDim2.new(0.05, 0, 0, 95)
+
+local btnDown = newBtn("Aşağı", function() control.down=true end, function() control.down=false end)
+btnDown.Position = UDim2.new(0.65, 0, 0, 95)
+
+local btnToggleFly = newBtn("Fly Aç/Kapat", function() Flying = not Flying end)
+btnToggleFly.Position = UDim2.new(0.35, 0, 0, 140)
+
+-- Kontrol loop
+RS.Heartbeat:Connect(function()
+	Seat = getSeat()
+	if Seat then
+		if Flying then
+			local model = Seat:FindFirstAncestorOfClass("Model")
+			if model and model.PrimaryPart then
+				local move = Vector3.new(
+					(control.r and 1 or 0) - (control.l and 1 or 0),
+					(control.up and 1 or 0) - (control.down and 1 or 0),
+					(control.b and 1 or 0) - (control.f and 1 or 0)
+				)
+				if move.Magnitude > 0 then
+					model:SetPrimaryPartCFrame(model.PrimaryPart.CFrame + (model.PrimaryPart.CFrame:VectorToWorldSpace(move.Unit) * Speed * RS.Heartbeat:Wait()))
+				end
+			end
+		else
+			local t = (control.f and 1 or 0) - (control.b and 1 or 0)
+			local s = (control.r and 1 or 0) - (control.l and 1 or 0)
+			Seat.Throttle = t
+			Seat.Steer = s
+		end
+	end
+end)
